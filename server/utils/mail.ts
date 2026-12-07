@@ -81,24 +81,24 @@ Ton Media Kit, le prolongement de la série « ${esc(brand.serie)} » de ${esc(b
 export function accessEmail(name: string, link: string) {
   const first = esc(name.split(' ')[0] || name)
   return {
-    subject: 'Ton accès est prêt',
+    subject: '[Test] Ton accès au studio est prêt',
     html: layout({
       preheader: 'Ton lien personnel pour créer et modifier ton media kit.',
-      kicker: 'Paiement confirmé',
+      kicker: 'FedaPay Sandbox',
       title: `Bienvenue ${first}, ton studio t'attend.`,
-      body: `<p style="margin:0 0 12px">Merci pour ta confiance. Ton paiement est bien reçu.</p>
+      body: `<p style="margin:0 0 12px">Ton paiement de test a été validé. Aucun débit réel.</p>
 <p style="margin:0">Voici ton lien personnel. Garde cet email : il te permet de revenir modifier ton media kit quand tu veux, depuis n'importe quel téléphone ou ordinateur.</p>`,
       cta: { href: link, label: 'Ouvrir mon studio' },
       foot: 'Ce lien est personnel, ne le partage pas.<br>'
     }),
-    text: `Bienvenue ${name} ! Ton paiement est bien reçu.\n\nTon lien personnel pour créer et modifier ton media kit :\n${link}\n\nGarde cet email, il te permet de revenir quand tu veux.`
+    text: `Bienvenue ${name} ! Ton paiement de test a été validé. Aucun débit réel.\n\nTon lien personnel pour créer et modifier ton media kit :\n${link}\n\nGarde cet email, il te permet de revenir quand tu veux.`
   }
 }
 
 export function kitEmail(name: string, link: string, filename: string) {
   const first = esc(name.split(' ')[0] || name)
   return {
-    subject: 'Ton media kit est prêt',
+    subject: '[Test] Ton media kit est prêt',
     html: layout({
       preheader: 'Ton media kit en PDF, prêt à envoyer à une marque.',
       kicker: "C'est prêt",

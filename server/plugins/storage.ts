@@ -9,10 +9,10 @@ export default defineNitroPlugin(() => {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
   if (!url || !token) {
-    if (!import.meta.dev) console.warn('[stockage] Upstash non configuré : les commandes ne seront pas conservées.')
+    if (!import.meta.dev) console.warn('[stockage] Upstash non configuré : stockage sandbox local, non persistant sur Vercel.')
     return
   }
   const storage = useStorage()
   storage.unmount('db', false) // retrait immédiat, sans attendre, pour remonter juste après
-  storage.mount('db', upstashDriver({ url, token, base: 'tmk' }))
+  storage.mount('db', upstashDriver({ url, token, base: sandboxPrefix }))
 })

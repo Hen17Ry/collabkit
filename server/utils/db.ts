@@ -1,18 +1,14 @@
+import type { Redis } from '@upstash/redis'
 import { createHash, randomBytes } from 'node:crypto'
 
 export type Order = {
   id: string
   name: string
   email: string
-  phone?: string
-  /** moyen de paiement : Mobile Money (FCFA) ou carte bancaire (dollars US) */
-  method?: 'momo' | 'card'
-  currency?: 'XOF' | 'USD'
-  /** montant facturé, dans la devise de la commande */
+  currency: 'XOF'
+  proofHash: string
   amount: number
   status: 'pending' | 'paid'
-  transactionId?: string
-  /** identifiant SasPay : session de paiement (Mobile Money) ou paiement (carte) */
   paymentId?: string
   token?: string
   createdAt: number
@@ -34,42 +30,63 @@ export const getAccess = async (token?: string | null) => {
   return a && !a.revoked ? a : null
 }
 
-/** Crée l'accès au studio pour une commande payée (une seule fois par commande). */
-export async function grantAccess(order: Order, transactionId: string) {
-  if (order.status === 'paid' && order.token) return { order, created: false }
+export const sandboxPrefix = 'tmk:fedapay:sandbox'
+export const checkoutHash = (proof: string) => createHash('sha256').update(proof).digest('hex')
+export const checkoutCookie = (id: string) => 'ck_checkout_' + id
+
+// Le webhook et le navigateur peuvent tous deux finir la même commande.
+// Redis publie ensemble l'accès, l'index email et la commande, une seule fois.
+const publishAccess = `
+  local current = cjson.decode(redis.call('GET', KEYS[1]))
+  if current.status == 'paid' then return 0 end
+  local tokens = cjson.decode(redis.call('GET', KEYS[3]) or '[]')
+  table.insert(tokens, ARGV[3])
+  redis.call('MSET', KEYS[1], ARGV[1], KEYS[2], ARGV[2], KEYS[3], cjson.encode(tokens))
+  return 1
+`
+
+// Le stockage local est réservé à une seule instance de développement.
+let localWrites = Promise.resolve()
+async function grantAccess(order: Order) {
   const token = newId(24)
   const access: Access = { token, orderId: order.id, name: order.name, email: order.email, createdAt: Date.now() }
-  await db().setItem(`access:${token}`, access)
-  await db().setItem(`tx:${transactionId}`, order.id)
-  const k = `byemail:${emailKey(order.email)}`
-  const list = (await db().getItem<string[]>(k)) || []
-  await db().setItem(k, [...list, token])
-  const paid: Order = { ...order, status: 'paid', transactionId, token, paidAt: Date.now() }
-  await saveOrder(paid)
-  await removePending(order.id)
-  return { order: paid, created: true }
+  const paid: Order = { ...order, status: 'paid', token, paidAt: access.createdAt }
+  const byEmail = 'byemail:' + emailKey(order.email)
+  const driver = useStorage().getMount('db').driver
+  if (driver.name === 'upstash') {
+    const redis = driver.getInstance!() as Redis
+    const keys = ['orders:' + order.id, 'access:' + token, byEmail].map(key => sandboxPrefix + ':' + key)
+    const created = await redis.eval<string[], number>(publishAccess, keys, [JSON.stringify(paid), JSON.stringify(access), token])
+    return created === 1
+  }
+
+  const write = localWrites.then(async () => {
+    const current = await getOrder(order.id)
+    if (current?.status !== 'pending') return false
+    const tokens = await tokensForEmail(order.email)
+    await db().setItem('access:' + token, access)
+    await db().setItem(byEmail, [...tokens, token])
+    await saveOrder(paid)
+    return true
+  })
+  localWrites = write.then(() => {}, () => {})
+  return write
 }
 
-/** Commandes en attente de paiement (48 h max), pour les rapprocher quand SasPay signale un paiement. */
-const PENDING = 'pending:orders'
-const PENDING_TTL = 48 * 3600_000
-export async function addPending(id: string) {
-  const list = ((await db().getItem<{ id: string, at: number }[]>(PENDING)) || []).filter(x => Date.now() - x.at < PENDING_TTL && x.id !== id)
-  await db().setItem(PENDING, [...list.slice(-199), { id, at: Date.now() }])
-}
-export async function listPending() {
-  return ((await db().getItem<{ id: string, at: number }[]>(PENDING)) || []).filter(x => Date.now() - x.at < PENDING_TTL).map(x => x.id)
-}
-export async function removePending(id: string) {
-  const list = (await db().getItem<{ id: string, at: number }[]>(PENDING)) || []
-  await db().setItem(PENDING, list.filter(x => x.id !== id))
+export async function settleOrder(order: Order) {
+  if (order.status === 'paid' && order.token) return { status: 'paid', token: order.token } as const
+  const status = await checkFedaPayPayment(order)
+  if (status !== 'paid') return { status } as const
+  const created = await grantAccess(order)
+  const paid = await getOrder(order.id)
+  if (!paid?.token || paid.status !== 'paid') throw createError({ statusCode: 503, message: 'Accès en attente.' })
+  if (created) await notifyAccess(paid)
+  return { status: 'paid', token: paid.token } as const
 }
 
-/** Retrouver une commande à partir de l'identifiant de paiement SasPay (webhooks). */
 export const linkPayment = (paymentId: string, orderId: string) => db().setItem(`pay:${paymentId}`, orderId)
 export const orderForPayment = (paymentId: string) => db().getItem<string>(`pay:${paymentId}`)
 
-export const txOwner = (transactionId: string) => db().getItem<string>(`tx:${transactionId}`)
 export const tokensForEmail = async (email: string) => (await db().getItem<string[]>(`byemail:${emailKey(email)}`)) || []
 
 export const getDraft = (token: string) => db().getItem<Draft>(`drafts:${token}`)

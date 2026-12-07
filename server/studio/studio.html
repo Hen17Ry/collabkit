@@ -1001,7 +1001,7 @@ const BRAND={
 /* Compte Ton Media Kit : prénom, email et dernier brouillon, injectés par le serveur */
 const CK=/*@CK_BOOT*/null||{};
 const PRENOM=String(CK.name||'').trim().split(/\s+/)[0]||'';
-const LSKEY='ck_kit:'+(CK.email||'invite');
+const LSKEY='ck_sandbox:' + CK.orderId + ':kit';
 
 
 /* ============ ACCORD EN GENRE ============ */
@@ -1923,7 +1923,7 @@ document.getElementById('proofIn').onchange=e=>e.target.files[0]&&loadImg(e.targ
 for(let i=1;i<=4;i++)document.getElementById('galIn'+i).onchange=e=>e.target.files[0]&&loadImg(e.target.files[0],600,d=>{S['gal'+i]=d;render();save()});
 
 /* ---- versions ---- */
-const PFX='mediakit4_';
+const PFX=LSKEY+':version:';
 function listSaves(){
   const sel=document.getElementById('savedSelect'),names=[];
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(PFX))names.push(k.slice(PFX.length))}

@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   if (!html) throw createError({ statusCode: 500, statusMessage: 'Studio introuvable' })
 
   const draft = await getDraft(a.token)
-  const boot = { name: a.name, email: a.email, draft: draft?.state || null, draftAt: draft?.at || 0 }
+  const boot = { orderId: a.orderId, name: a.name, email: a.email, draft: draft?.state || null, draftAt: draft?.at || 0 }
   const json = JSON.stringify(boot).replace(/</g, '\\u003c')
 
   setHeaders(event, {

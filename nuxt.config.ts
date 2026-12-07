@@ -23,12 +23,9 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    // SasPay : clé secrète (sk_test_… ou sk_live_…) et secret de signature des webhooks
-    saspaySecretKey: '',
-    saspayWebhookSecret: '',
-    saspayApiBase: 'https://api.saspay.me/api/v1',
-    // pays envoyé pour les paiements par carte (ignoré par SasPay, mais obligatoire)
-    saspayCardCountry: 'BJ',
+    // Configuration privée. Seule l'API sandbox est utilisée.
+    fedapaySecretKey: '',
+    fedapayWebhookSecret: '',
     // envoi des emails par SMTP (Gmail : smtp.gmail.com, port 465, mot de passe d'application)
     smtpHost: '',
     smtpPort: 465,
@@ -40,12 +37,7 @@ export default defineNuxtConfig({
       // prix normal, et prix de lancement valable jusqu'à promoUntil (heure de Cotonou)
       priceFcfa: 5000,
       promoPriceFcfa: 3500,
-      // carte bancaire : SasPay facture en dollars US (normal et lancement)
-      priceUsd: 9,
-      promoPriceUsd: 6,
       promoUntil: '2027-01-01T00:00:00+01:00',
-      // Paiement simulé : uniquement en développement, ignoré en production.
-      fakePayment: false,
       brand: {
         nom: 'Lys Sama',
         serie: 'Du Lab à la Collab',
@@ -57,7 +49,7 @@ export default defineNuxtConfig({
 
   nitro: {
     // fichiers locaux par défaut ; Upstash Redis branché au démarrage si configuré (server/plugins/storage.ts)
-    storage: { db: { driver: 'fs', base: './.data/db' } },
+    storage: { db: { driver: 'fs', base: './.data/fedapay-sandbox' } },
     serverAssets: [{ baseName: 'studio', dir: './studio' }]
   }
 })
