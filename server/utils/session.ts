@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 
-export const COOKIE = 'ck_access'
+export const COOKIE = 'ck_sandbox_access'
 
 export function setAccessCookie(event: H3Event, token: string) {
   setCookie(event, COOKIE, token, {
